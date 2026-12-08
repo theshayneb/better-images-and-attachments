@@ -1,9 +1,9 @@
 {
   "id": "better-images",
   "name": "Better Images & Attachments",
-  "version": "1.0.7",
+  "version": "1.0.8",
   "minAppVersion": "1.8.7",
-  "description": "Keeps attachments organized in templated folders and filenames without breaking links (Attachment Steward), downloads cover images linked in note properties, and lets you crop, rotate and flip images from their right-click menu.",
+  "description": "Keeps attachments organized in templated folders and filenames without breaking links (Attachment Steward), downloads cover images linked in note properties, finds oversized images to shrink, and lets you crop, rotate and flip images from their right-click menu.",
   "author": "theshayneb",
   "authorUrl": "https://github.com/theshayneb",
   "isDesktopOnly": false

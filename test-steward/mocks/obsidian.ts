@@ -221,6 +221,10 @@ export class FakeVault {
     return this.files.get(p) ?? this.folders.get(p) ?? null;
   }
 
+  getFiles(): TFile[] {
+    return [...this.files.values()];
+  }
+
   getMarkdownFiles(): TFile[] {
     return [...this.files.values()].filter((f) => f.extension === "md");
   }

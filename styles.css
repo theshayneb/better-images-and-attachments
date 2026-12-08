@@ -450,3 +450,104 @@
   white-space: nowrap;
 }
 
+
+/* Large images (from this plugin) */
+.better-images-large-images {
+  width: min(900px, 95vw);
+}
+
+.better-images-large-images-summary {
+  font-weight: var(--font-semibold);
+}
+
+.better-images-large-images-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-4-3);
+  max-height: 65vh;
+  overflow-y: auto;
+}
+
+.better-images-large-image {
+  display: flex;
+  gap: var(--size-4-3);
+  padding: var(--size-4-2);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+}
+
+.better-images-large-image-thumb {
+  width: 96px;
+  height: 96px;
+  flex: none;
+  object-fit: cover;
+  border-radius: var(--radius-s);
+  cursor: zoom-in;
+}
+
+.better-images-large-image-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-4-1);
+  min-width: 0;
+  flex: 1;
+}
+
+.better-images-large-image-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--size-4-2);
+}
+
+.better-images-large-image-path {
+  overflow-wrap: anywhere;
+}
+
+.better-images-large-image-size,
+.better-images-large-image-result {
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+}
+
+.better-images-large-image-plan input {
+  width: 6em;
+}
+
+.better-images-large-image-buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--size-4-2);
+}
+
+.better-images-full-size {
+  width: 95vw;
+  max-width: 95vw;
+  height: 90vh;
+}
+
+.better-images-full-size .modal-content {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  flex: 1;
+}
+
+.better-images-full-size-viewport {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+.better-images-full-size-viewport img {
+  max-width: none;
+  max-height: none;
+  cursor: zoom-out;
+}
+
+.better-images-full-size-viewport img.is-fit {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  cursor: zoom-in;
+}

@@ -1,9 +1,10 @@
 # Better Images & Attachments
 
-An Obsidian plugin that does three things:
+An Obsidian plugin that does four things:
 
 - **Organizes attachments**: all of [Attachment Steward](https://github.com/m1roff/obsidian-attachment-steward) by miroff. It files every attachment into templated folders and filenames, remembers each file's original name, and never breaks links.
 - **Downloads cover images** linked in a note's `Image` and `WideImage` properties into an `Images` folder next to the note.
+- **Finds oversized images** and shrinks them, one by one, to a size you pick.
 - **Crops, rotates and flips images**: the crop tool from [Image Converter](https://github.com/xRyul/obsidian-image-converter) by xRyul, opened from an image's right-click menu. Nothing else from Image Converter is included.
 
 Plugin ID: `better-images`.
@@ -38,6 +39,15 @@ Open the editor in any of these ways:
 In the editor, drag a crop box (optionally locked to a ratio such as 1:1 or 16:9), rotate, flip, zoom, then **Save**. Saving overwrites the image at the same path in the same format, so links and attachment records stay valid. Works with PNG, JPG and WebP.
 
 Drawing the crop box needs a mouse or trackpad; on a phone, rotate and flip work but dragging a crop box doesn't.
+
+## Large images
+
+Run **Find large images** from the command palette (whole vault), or right-click a folder → **Find large images** (that folder and its subfolders). It lists PNG, JPG and WebP images larger than 1 MB or wider/taller than 3000 px, biggest first:
+
+- Each row shows a thumbnail, the file size and dimensions, and a suggested size: 1920 px on the longer side (or three quarters of an image already within that), with the percentage and a rough new file size. Change the number if you like, then **Resize** or **Skip**. **Open** opens the image in a tab.
+- Click a thumbnail to see the picture at its real size (scroll around it); click the picture to fit it to the window and back.
+- **Resize** saves the smaller image over the original with the same name, path and format, so links keep working. It can't be undone in Obsidian (Sync's version history may still have the old one), and camera details and location stored in photos are not kept.
+- The limits and the suggested size are under **Large images** in the settings.
 
 ## Cover images
 
@@ -78,7 +88,7 @@ npm run lint
 npm run build       # writes build/main.js, build/manifest.json, build/styles.css
 ```
 
-`src/main.ts` is the plugin; the attachment organizer is in `src/steward/`, the crop tool in `src/crop/` and the cover downloader in `src/covers/`. Releases are published by `.github/workflows/release.yml`; see [CHANGELOG.md](CHANGELOG.md).
+`src/main.ts` is the plugin; the attachment organizer is in `src/steward/`, the crop tool in `src/crop/`, the cover downloader in `src/covers/` and the large-image finder in `src/resize/`. Releases are published by `.github/workflows/release.yml`; see [CHANGELOG.md](CHANGELOG.md).
 
 ## License
 

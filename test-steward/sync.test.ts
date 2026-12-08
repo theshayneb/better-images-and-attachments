@@ -282,6 +282,16 @@ describe("settings that arrive through Sync", () => {
     expect(saveData).not.toHaveBeenCalled();
   });
 
+  it("from a device whose file has no section for newer settings yet, keep those settings' defaults", async () => {
+    const app = new App();
+    const plugin = await loadPlugin(app);
+
+    await deliver(plugin, (settings) => (settings.formatTemplate = "${notename} cover"));
+
+    expect(plugin.largeImageSettings).toEqual({ minMegabytes: 1, minLongSide: 3000, targetLongSide: 1920 });
+    expect(plugin.coverSettings).toEqual({ autoDownload: true });
+  });
+
   it("are merged with a change made here that wasn't saved yet", async () => {
     const app = new App();
     const plugin = await loadPlugin(app);

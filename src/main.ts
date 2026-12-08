@@ -2,6 +2,8 @@ import { App, MarkdownView, Notice, Platform, Plugin, PluginSettingTab, Setting,
 import { BackgroundTasks } from "./background";
 import { CoverDownloader } from "./covers/CoverDownloader";
 import { Crop } from "./crop/Crop";
+import { DEFAULT_LARGE_IMAGE_SETTINGS, LargeImageSettings } from "./resize/largeImages";
+import { LargeImagesModal } from "./resize/LargeImagesModal";
 import { imageLinkedAt, isEditableImage } from "./crop/imageLinks";
 import type { StewardHost } from "./steward/host";
 import { findAttachmentStewardFolder, importAttachmentSteward } from "./steward/import";
@@ -21,6 +23,8 @@ const IMPORT_CHECKED_KEY = "attachmentStewardImportChecked";
 
 /** Key in data.json holding the cover image settings. */
 const COVERS_DATA_KEY = "coverImages";
+/** Key in data.json holding the large-image finder's settings. */
+const LARGE_IMAGES_DATA_KEY = "largeImages";
 
 interface CoverSettings {
     /** Download a cover as soon as a web link appears in Image or WideImage. */
@@ -54,6 +58,19 @@ function mergeFields<T extends object>(base: Partial<T>, local: T, incoming: Par
     return merged as Partial<T>;
 }
 
+/**
+ * data.json with the sections this plugin fills in from defaults made
+ * explicit, so a file saved before a section existed counts as unchanged
+ * rather than being rewritten just to add the defaults.
+ */
+function withDefaults(data: Record<string, unknown>): Record<string, unknown> {
+    return {
+        ...data,
+        [COVERS_DATA_KEY]: { ...DEFAULT_COVER_SETTINGS, ...(data[COVERS_DATA_KEY] as object | undefined) },
+        [LARGE_IMAGES_DATA_KEY]: { ...DEFAULT_LARGE_IMAGE_SETTINGS, ...(data[LARGE_IMAGES_DATA_KEY] as object | undefined) },
+    };
+}
+
 const DISABLE_STEWARD_HINT = "Turn off the Attachment Steward plugin so attachments aren't organized twice.";
 
 /**
@@ -65,6 +82,7 @@ export default class BetterImagesPlugin extends Plugin {
     covers!: CoverDownloader;
     background!: BackgroundTasks;
     coverSettings: CoverSettings = { ...DEFAULT_COVER_SETTINGS };
+    largeImageSettings: LargeImageSettings = { ...DEFAULT_LARGE_IMAGE_SETTINGS };
     private stewardData: unknown = null;
     private importChecked = false;
     /** data.json as this device last read or wrote it (canonical JSON): the base for merging and for skipping unchanged writes. */
@@ -76,10 +94,11 @@ export default class BetterImagesPlugin extends Plugin {
         this.register(() => this.background.dispose());
 
         const saved = (await this.loadData()) as Record<string, unknown> | null;
-        this.lastSaved = saved ? canonicalJson(saved) : null;
+        this.lastSaved = saved ? canonicalJson(withDefaults(saved)) : null;
         this.stewardData = saved?.[ATTACHMENTS_DATA_KEY] ?? null;
         this.importChecked = saved?.[IMPORT_CHECKED_KEY] === true;
         this.coverSettings = { ...DEFAULT_COVER_SETTINGS, ...(saved?.[COVERS_DATA_KEY] as Partial<CoverSettings> | undefined) };
+        this.largeImageSettings = { ...DEFAULT_LARGE_IMAGE_SETTINGS, ...(saved?.[LARGE_IMAGES_DATA_KEY] as Partial<LargeImageSettings> | undefined) };
 
         const host: StewardHost = {
             app: this.app,
@@ -112,6 +131,7 @@ export default class BetterImagesPlugin extends Plugin {
 
         this.registerImageEditing();
         this.registerCoverDownloads();
+        this.registerLargeImages();
         this.registerResumeDetection();
     }
 
@@ -136,8 +156,9 @@ export default class BetterImagesPlugin extends Plugin {
      */
     async onExternalSettingsChange() {
         if (!this.steward) return; // still starting up: onload reads the file itself
-        const incoming = (await this.loadData()) as Record<string, unknown> | null;
-        if (!incoming) return;
+        const stored = (await this.loadData()) as Record<string, unknown> | null;
+        if (!stored) return;
+        const incoming = withDefaults(stored);
         const base = (this.lastSaved ? JSON.parse(this.lastSaved) : {}) as Record<string, unknown>;
         this.lastSaved = canonicalJson(incoming);
 
@@ -149,6 +170,12 @@ export default class BetterImagesPlugin extends Plugin {
         this.steward.store.replaceSettings(attachments);
         this.stewardData = { schema: 2, settings: this.steward.store.settings };
         this.coverSettings = { ...DEFAULT_COVER_SETTINGS, ...covers };
+        const largeImages = mergeFields(
+            (base[LARGE_IMAGES_DATA_KEY] ?? {}) as Partial<LargeImageSettings>,
+            this.largeImageSettings,
+            (incoming[LARGE_IMAGES_DATA_KEY] ?? {}) as Partial<LargeImageSettings>
+        );
+        this.largeImageSettings = { ...DEFAULT_LARGE_IMAGE_SETTINGS, ...largeImages };
         this.importChecked ||= incoming[IMPORT_CHECKED_KEY] === true;
         this.steward.applyLogging();
         if (this.settingTab.containerEl.isShown()) this.settingTab.display();
@@ -168,6 +195,7 @@ export default class BetterImagesPlugin extends Plugin {
             [ATTACHMENTS_DATA_KEY]: this.stewardData,
             [IMPORT_CHECKED_KEY]: this.importChecked,
             [COVERS_DATA_KEY]: this.coverSettings,
+            [LARGE_IMAGES_DATA_KEY]: this.largeImageSettings,
         };
         const json = canonicalJson(data);
         if (json === this.lastSaved) return;
@@ -266,6 +294,27 @@ export default class BetterImagesPlugin extends Plugin {
 
     private openCrop(file: Parameters<typeof isEditableImage>[0]) {
         if (isEditableImage(file)) new Crop(this.app, file).open();
+    }
+
+    /** Lists large images (whole vault, or a folder) to resize one by one. */
+    private registerLargeImages() {
+        const open = (folder: TFolder | null) => {
+            const prefix = !folder || folder.isRoot() ? "" : `${folder.path}/`;
+            const files = this.app.vault.getFiles().filter((file) => file.path.startsWith(prefix));
+            const scope = prefix ? `"${folder?.path}" and its subfolders` : "the whole vault";
+            new LargeImagesModal(this.app, files, scope, this.largeImageSettings).open();
+        };
+        this.addCommand({
+            id: "find-large-images",
+            name: "Find large images",
+            callback: () => open(null),
+        });
+        this.registerEvent(
+            this.app.workspace.on("file-menu", (menu, file) => {
+                if (!(file instanceof TFolder)) return;
+                menu.addItem((item) => item.setTitle("Find large images").setIcon("scaling").onClick(() => open(file)));
+            })
+        );
     }
 
     private registerImageEditing() {
@@ -372,6 +421,35 @@ class BetterImagesSettingTab extends PluginSettingTab {
                     await this.plugin.saveAll();
                 })
             );
+
+        new Setting(containerEl).setName("Large images").setHeading();
+        const numberSetting = (name: string, desc: string, key: keyof LargeImageSettings, min: number) =>
+            new Setting(containerEl)
+                .setName(name)
+                .setDesc(desc)
+                .addText((text) => {
+                    text.inputEl.type = "number";
+                    text.inputEl.min = String(min);
+                    text.setValue(String(this.plugin.largeImageSettings[key])).onChange(async (value) => {
+                        const parsed = Number(value);
+                        if (!Number.isFinite(parsed) || parsed < min) return;
+                        this.plugin.largeImageSettings[key] = parsed;
+                        await this.plugin.saveAll();
+                    });
+                });
+        numberSetting(
+            "List images larger than (MB)",
+            'The "Find large images" command and folder menu list PNG, JPG and WebP images bigger than this file size…',
+            "minMegabytes",
+            0
+        );
+        numberSetting("…or wider or taller than (px)", "…or whose longer side has more pixels than this.", "minLongSide", 1);
+        numberSetting(
+            "Suggested size (px)",
+            "The longer side each listed image is suggested to shrink to. You can change it for each image before resizing.",
+            "targetLongSide",
+            1
+        );
 
         new Setting(containerEl).setName("Attachments").setHeading();
         if (!background.enabled) {

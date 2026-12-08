@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.0.8] - 2026-12-08
+
+- New: **Find large images**, from the command palette (whole vault) or a folder's right-click menu (that folder and its subfolders). Lists PNG, JPG and WebP images larger than 1 MB or wider/taller than 3000 px, biggest first, with a thumbnail, file size and dimensions. Each has a suggested size (1920 px on the longer side, or three quarters of an image already within that) shown as pixels and a percentage with a rough new file size; change it if you like, then **Resize** or **Skip** them one by one. **Open** opens the image in a tab.
+- Click a thumbnail to see the picture at its real size (one image pixel per screen pixel, scrollable); click the picture to switch between real size and fitting the window.
+- Resizing saves the smaller image over the original, with the same name, path and format, so links keep working. It can't be undone in Obsidian (Sync's version history may still have the old one). Camera details and location stored in photos are not kept.
+- The limits and the suggested size can be changed under **Large images** in the settings.
+
 ## [1.0.7] - 2026-11-21
 
 - Fixed: on desktop, covers of new notes often weren't downloaded automatically. Every time Obsidian came back to the foreground, which Windows and macOS also report when another window had been covering it, the 45-second wait for Sync started over, so queued work kept being put off. On desktop, coming back to the foreground no longer restarts the wait (Obsidian keeps syncing in the background there). On phone and tablet it restarts only after being away for at least 30 seconds, and coming back online only after being offline for at least 30 seconds.
