@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.0.9] - 2026-12-16
+
+New: **Show in system explorer** for links (desktop only; nothing changes on phone or tablet).
+
+- **Alt-click** any link or embed, in Reading view, Live Preview or Source mode, to open the system file explorer with its file selected. Works on links drawn by other plugins too, such as a Meta Bind `VIEW[{Image}][link]` field, and on links in the Properties panel. A link to a file that doesn't exist shows "File not found". Ordinary clicks, and Alt-clicks elsewhere, behave as before; web links are left alone.
+- **Folder icons** in notes tagged `#digi_crafts` (frontmatter or inline, any case, nested tags too): a small icon after each link, and a button in the top-right corner of each embed, does the same. No icon for missing files, none on the line you're editing in Live Preview, and they appear or disappear as soon as the tag is added or removed.
+- New settings under **Show in system explorer**: turn Alt-click and the icons on or off, choose the key (Alt, Ctrl+Alt / Cmd+Option, or Shift+Alt), the tag, and whether icons go on all links or only on attachments (not notes).
+
 ## [1.0.8] - 2026-12-08
 
 - New: **Find large images**, from the command palette (whole vault) or a folder's right-click menu (that folder and its subfolders). Lists PNG, JPG and WebP images larger than 1 MB or wider/taller than 3000 px, biggest first, with a thumbnail, file size and dimensions. Each has a suggested size (1920 px on the longer side, or three quarters of an image already within that) shown as pixels and a percentage with a rough new file size; change it if you like, then **Resize** or **Skip** them one by one. **Open** opens the image in a tab.

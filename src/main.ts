@@ -4,6 +4,8 @@ import { CoverDownloader } from "./covers/CoverDownloader";
 import { Crop } from "./crop/Crop";
 import { DEFAULT_LARGE_IMAGE_SETTINGS, LargeImageSettings } from "./resize/largeImages";
 import { LargeImagesModal } from "./resize/LargeImagesModal";
+import { DEFAULT_REVEAL_SETTINGS, RevealModifier, RevealSettings, IconScope } from "./reveal/core";
+import { RevealFeature } from "./reveal/RevealFeature";
 import { imageLinkedAt, isEditableImage } from "./crop/imageLinks";
 import type { StewardHost } from "./steward/host";
 import { findAttachmentStewardFolder, importAttachmentSteward } from "./steward/import";
@@ -25,6 +27,8 @@ const IMPORT_CHECKED_KEY = "attachmentStewardImportChecked";
 const COVERS_DATA_KEY = "coverImages";
 /** Key in data.json holding the large-image finder's settings. */
 const LARGE_IMAGES_DATA_KEY = "largeImages";
+/** Key in data.json holding the "Show in system explorer" settings. */
+const REVEAL_DATA_KEY = "revealInExplorer";
 
 interface CoverSettings {
     /** Download a cover as soon as a web link appears in Image or WideImage. */
@@ -68,6 +72,7 @@ function withDefaults(data: Record<string, unknown>): Record<string, unknown> {
         ...data,
         [COVERS_DATA_KEY]: { ...DEFAULT_COVER_SETTINGS, ...(data[COVERS_DATA_KEY] as object | undefined) },
         [LARGE_IMAGES_DATA_KEY]: { ...DEFAULT_LARGE_IMAGE_SETTINGS, ...(data[LARGE_IMAGES_DATA_KEY] as object | undefined) },
+        [REVEAL_DATA_KEY]: { ...DEFAULT_REVEAL_SETTINGS, ...(data[REVEAL_DATA_KEY] as object | undefined) },
     };
 }
 
@@ -83,6 +88,8 @@ export default class BetterImagesPlugin extends Plugin {
     background!: BackgroundTasks;
     coverSettings: CoverSettings = { ...DEFAULT_COVER_SETTINGS };
     largeImageSettings: LargeImageSettings = { ...DEFAULT_LARGE_IMAGE_SETTINGS };
+    revealSettings: RevealSettings = { ...DEFAULT_REVEAL_SETTINGS };
+    reveal!: RevealFeature;
     private stewardData: unknown = null;
     private importChecked = false;
     /** data.json as this device last read or wrote it (canonical JSON): the base for merging and for skipping unchanged writes. */
@@ -99,6 +106,7 @@ export default class BetterImagesPlugin extends Plugin {
         this.importChecked = saved?.[IMPORT_CHECKED_KEY] === true;
         this.coverSettings = { ...DEFAULT_COVER_SETTINGS, ...(saved?.[COVERS_DATA_KEY] as Partial<CoverSettings> | undefined) };
         this.largeImageSettings = { ...DEFAULT_LARGE_IMAGE_SETTINGS, ...(saved?.[LARGE_IMAGES_DATA_KEY] as Partial<LargeImageSettings> | undefined) };
+        this.revealSettings = { ...DEFAULT_REVEAL_SETTINGS, ...(saved?.[REVEAL_DATA_KEY] as Partial<RevealSettings> | undefined) };
 
         const host: StewardHost = {
             app: this.app,
@@ -132,6 +140,8 @@ export default class BetterImagesPlugin extends Plugin {
         this.registerImageEditing();
         this.registerCoverDownloads();
         this.registerLargeImages();
+        this.reveal = new RevealFeature(this, () => this.revealSettings);
+        this.reveal.register();
         this.registerResumeDetection();
     }
 
@@ -176,6 +186,13 @@ export default class BetterImagesPlugin extends Plugin {
             (incoming[LARGE_IMAGES_DATA_KEY] ?? {}) as Partial<LargeImageSettings>
         );
         this.largeImageSettings = { ...DEFAULT_LARGE_IMAGE_SETTINGS, ...largeImages };
+        const reveal = mergeFields(
+            (base[REVEAL_DATA_KEY] ?? {}) as Partial<RevealSettings>,
+            this.revealSettings,
+            (incoming[REVEAL_DATA_KEY] ?? {}) as Partial<RevealSettings>
+        );
+        this.revealSettings = { ...DEFAULT_REVEAL_SETTINGS, ...reveal };
+        this.reveal?.refresh();
         this.importChecked ||= incoming[IMPORT_CHECKED_KEY] === true;
         this.steward.applyLogging();
         if (this.settingTab.containerEl.isShown()) this.settingTab.display();
@@ -196,6 +213,7 @@ export default class BetterImagesPlugin extends Plugin {
             [IMPORT_CHECKED_KEY]: this.importChecked,
             [COVERS_DATA_KEY]: this.coverSettings,
             [LARGE_IMAGES_DATA_KEY]: this.largeImageSettings,
+            [REVEAL_DATA_KEY]: this.revealSettings,
         };
         const json = canonicalJson(data);
         if (json === this.lastSaved) return;
@@ -422,6 +440,8 @@ class BetterImagesSettingTab extends PluginSettingTab {
                 })
             );
 
+        if (Platform.isDesktopApp) this.displayReveal(containerEl);
+
         new Setting(containerEl).setName("Large images").setHeading();
         const numberSetting = (name: string, desc: string, key: keyof LargeImageSettings, min: number) =>
             new Setting(containerEl)
@@ -459,5 +479,68 @@ class BetterImagesSettingTab extends PluginSettingTab {
             });
         }
         this.plugin.steward.renderSettings(containerEl.createDiv(), () => this.display());
+    }
+
+    private displayReveal(containerEl: HTMLElement): void {
+        const settings = this.plugin.revealSettings;
+        const save = async () => {
+            await this.plugin.saveAll();
+            this.plugin.reveal.refresh();
+        };
+        new Setting(containerEl).setName("Show in system explorer").setHeading();
+        new Setting(containerEl)
+            .setName("Enable modifier-click")
+            .setDesc("Hold the key below and click any link or embed to show its file in the system file explorer.")
+            .addToggle((toggle) =>
+                toggle.setValue(settings.modifierClick).onChange(async (value) => {
+                    settings.modifierClick = value;
+                    await save();
+                })
+            );
+        new Setting(containerEl)
+            .setName("Reveal modifier key")
+            .setDesc("Change it if the default clashes with something else.")
+            .addDropdown((dropdown) =>
+                dropdown
+                    .addOptions({ alt: "Alt", modAlt: Platform.isMacOS ? "Cmd+Option" : "Ctrl+Alt", shiftAlt: "Shift+Alt" })
+                    .setValue(settings.modifier)
+                    .onChange(async (value) => {
+                        settings.modifier = value as RevealModifier;
+                        await save();
+                    })
+            );
+        new Setting(containerEl)
+            .setName("Enable inline icons")
+            .setDesc("In notes with the tag below, show a folder icon after each link, and in the corner of each embed, that shows the file in the system explorer.")
+            .addToggle((toggle) =>
+                toggle.setValue(settings.inlineIcons).onChange(async (value) => {
+                    settings.inlineIcons = value;
+                    await save();
+                })
+            );
+        new Setting(containerEl)
+            .setName("Tag for inline icons")
+            // eslint-disable-next-line obsidianmd/ui/sentence-case -- a tag name, written as it is typed
+            .setDesc("Without the #. Nested tags count too, e.g. digi_crafts/yarn.")
+            .addText((text) =>
+                text
+                    .setPlaceholder(DEFAULT_REVEAL_SETTINGS.tag)
+                    .setValue(settings.tag)
+                    .onChange(async (value) => {
+                        settings.tag = value.trim().replace(/^#/, "");
+                        await save();
+                    })
+            );
+        new Setting(containerEl)
+            .setName("Show icons on")
+            .addDropdown((dropdown) =>
+                dropdown
+                    .addOptions({ all: "All links", attachments: "Attachments only (not notes)" })
+                    .setValue(settings.iconScope)
+                    .onChange(async (value) => {
+                        settings.iconScope = value as IconScope;
+                        await save();
+                    })
+            );
     }
 }

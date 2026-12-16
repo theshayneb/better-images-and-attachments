@@ -1,10 +1,11 @@
 # Better Images & Attachments
 
-An Obsidian plugin that does four things:
+An Obsidian plugin that does five things:
 
 - **Organizes attachments**: all of [Attachment Steward](https://github.com/m1roff/obsidian-attachment-steward) by miroff. It files every attachment into templated folders and filenames, remembers each file's original name, and never breaks links.
 - **Downloads cover images** linked in a note's `Image` and `WideImage` properties into an `Images` folder next to the note.
 - **Finds oversized images** and shrinks them, one by one, to a size you pick.
+- **Shows linked files in the system explorer**: Alt-click a link, or click the folder icon shown in tagged notes (desktop only).
 - **Crops, rotates and flips images**: the crop tool from [Image Converter](https://github.com/xRyul/obsidian-image-converter) by xRyul, opened from an image's right-click menu. Nothing else from Image Converter is included.
 
 Plugin ID: `better-images`.
@@ -12,7 +13,7 @@ Plugin ID: `better-images`.
 ## Install with BRAT
 
 1. Install and enable the **BRAT** community plugin.
-2. In BRAT's settings choose **Add beta plugin** and enter `theshayneb/better-images`.
+2. In BRAT's settings choose **Add beta plugin** and enter `theshayneb/better-images-and-attachments`.
 3. Enable **Better Images & Attachments** under Settings → Community plugins.
 
 ### Moving over from Attachment Steward
@@ -39,6 +40,13 @@ Open the editor in any of these ways:
 In the editor, drag a crop box (optionally locked to a ratio such as 1:1 or 16:9), rotate, flip, zoom, then **Save**. Saving overwrites the image at the same path in the same format, so links and attachment records stay valid. Works with PNG, JPG and WebP.
 
 Drawing the crop box needs a mouse or trackpad; on a phone, rotate and flip work but dragging a crop box doesn't.
+
+## Show in system explorer (desktop)
+
+- **Alt-click** any link or embed (Reading view, Live Preview or Source mode) to open the system file explorer with that file selected. This includes links drawn by other plugins, such as a Meta Bind `VIEW[{Image}][link]` field, and links in the Properties panel. A link to a missing file shows "File not found".
+- In notes tagged `#digi_crafts` (or a nested tag like `#digi_crafts/yarn`), a small folder icon after each link, and a button in the corner of each embed, does the same. There's no icon on missing files, and none on the line you're editing in Live Preview.
+- Settings, under **Show in system explorer**: Alt-click on/off, the key (Alt, Ctrl+Alt / Cmd+Option, Shift+Alt), icons on/off, the tag, and icons on all links or only attachments.
+- This uses Obsidian's own "Show in system explorer", which isn't an official plugin API; if a future Obsidian version changes it, you'll see "Couldn't open the system explorer".
 
 ## Large images
 
@@ -88,7 +96,7 @@ npm run lint
 npm run build       # writes build/main.js, build/manifest.json, build/styles.css
 ```
 
-`src/main.ts` is the plugin; the attachment organizer is in `src/steward/`, the crop tool in `src/crop/`, the cover downloader in `src/covers/` and the large-image finder in `src/resize/`. Releases are published by `.github/workflows/release.yml`; see [CHANGELOG.md](CHANGELOG.md).
+`src/main.ts` is the plugin; the attachment organizer is in `src/steward/`, the crop tool in `src/crop/`, the cover downloader in `src/covers/`, the large-image finder in `src/resize/` and "Show in system explorer" in `src/reveal/`. Releases are published by `.github/workflows/release.yml`; see [CHANGELOG.md](CHANGELOG.md).
 
 ## License
 

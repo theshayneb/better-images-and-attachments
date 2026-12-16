@@ -551,3 +551,53 @@
   object-fit: contain;
   cursor: zoom-in;
 }
+
+/* Show in system explorer: icon after links, and a button in the corner of embeds */
+.better-images-reveal-icon {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 0.2em;
+  width: 0.95em;
+  height: 0.95em;
+  vertical-align: -0.12em;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.better-images-reveal-icon svg {
+  width: 100%;
+  height: 100%;
+}
+
+.better-images-reveal-icon:hover {
+  color: var(--text-accent);
+}
+
+.better-images-reveal-host {
+  position: relative;
+}
+
+.better-images-reveal-corner {
+  position: absolute;
+  top: var(--size-4-2);
+  right: var(--size-4-2);
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: var(--radius-s);
+  background-color: rgba(0, 0, 0, 0.45);
+  color: #fff;
+  cursor: pointer;
+}
+
+.better-images-reveal-corner svg {
+  width: 16px;
+  height: 16px;
+}
+
+.better-images-reveal-corner:hover {
+  background-color: var(--interactive-accent);
+}

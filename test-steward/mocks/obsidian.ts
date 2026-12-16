@@ -474,6 +474,7 @@ export class Plugin {
   addSettingTab(_tab: unknown): void {}
   registerEvent(_ref: EventRef): void {}
   register(_cb: () => void): void {}
+  registerEditorExtension(_extension: unknown): void {}
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   registerDomEvent(..._args: any[]): void {}
 }
@@ -735,6 +736,8 @@ export class Notice {
 export const Platform = {
   isMobile: false,
   isDesktop: true,
+  isDesktopApp: true,
+  isMacOS: false,
 };
 
 export abstract class AbstractInputSuggest<T> {
