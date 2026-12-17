@@ -101,10 +101,22 @@ export class RevealFeature {
         if (!this.active) return;
         this.tagged.clear(); // the tag itself may have changed
         this.scheduleDecorate();
-        for (const leaf of this.app.workspace.getLeavesOfType("markdown")) {
-            const cm = (leaf.view as MarkdownView & { editor?: { cm?: EditorView } }).editor?.cm;
+        for (const view of this.openNotes()) {
+            const cm = (view as MarkdownView & { editor?: { cm?: EditorView } }).editor?.cm;
             cm?.dispatch({ effects: refreshEffect.of(null) });
         }
+    }
+
+    /**
+     * Notes open in tabs. Leaves out tabs Obsidian hasn't loaded yet (it keeps
+     * background tabs as placeholders until you look at them): those have no
+     * note content, and skipping them keeps one from stopping the rest.
+     */
+    private openNotes(): MarkdownView[] {
+        return this.app.workspace
+            .getLeavesOfType("markdown")
+            .map((leaf) => leaf.view)
+            .filter((view): view is MarkdownView => view instanceof MarkdownView && !!view.contentEl);
     }
 
     private iconsWanted(sourcePath: string | undefined): boolean {
@@ -193,8 +205,7 @@ export class RevealFeature {
 
     /** Path of the note a page element belongs to; null if it isn't in a note. */
     private sourcePathFor(el: Element): string | null {
-        for (const leaf of this.app.workspace.getLeavesOfType("markdown")) {
-            const view = leaf.view as MarkdownView;
+        for (const view of this.openNotes()) {
             if (view.containerEl.contains(el)) return view.file?.path ?? null;
         }
         return this.app.workspace.getActiveFile()?.path ?? "";
@@ -212,12 +223,15 @@ export class RevealFeature {
     }
 
     private decorateOpenNotes(): void {
-        for (const leaf of this.app.workspace.getLeavesOfType("markdown")) {
-            const view = leaf.view as MarkdownView;
-            const path = view.file?.path;
-            if (path && !this.tagged.has(path)) this.tagged.set(path, this.isTagged(path));
-            if (this.iconsWanted(path)) this.decorate(view.contentEl, path as string);
-            else this.removeIcons(view.contentEl);
+        for (const view of this.openNotes()) {
+            try {
+                const path = view.file?.path;
+                if (path && !this.tagged.has(path)) this.tagged.set(path, this.isTagged(path));
+                if (this.iconsWanted(path)) this.decorate(view.contentEl, path as string);
+                else this.removeIcons(view.contentEl);
+            } catch (err) {
+                console.error("[better-images] couldn't add icons to", view.file?.path, err);
+            }
         }
     }
 
@@ -260,7 +274,7 @@ export class RevealFeature {
     }
 
     private removeAllIcons(): void {
-        for (const leaf of this.app.workspace.getLeavesOfType("markdown")) this.removeIcons((leaf.view as MarkdownView).contentEl);
+        for (const view of this.openNotes()) this.removeIcons(view.contentEl);
     }
 
     // ---- Icons after links written in the note (Live Preview) ----

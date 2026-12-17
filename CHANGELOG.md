@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.0.11] - 2026-12-17
+
+- Fixed: folder icons didn't appear at all when a tab Obsidian hadn't loaded yet came before the note in the tab list (Obsidian keeps background tabs unloaded until you look at them). Those tabs are now skipped, and a problem in one tab no longer stops icons in the others.
+
 ## [1.0.10] - 2026-12-17
 
 - Fixed: Alt-click on a link could open it in a new tab instead of showing it in the system explorer, because Obsidian got the click first. The plugin now catches the click before anything else in the window does (pop-out windows too).
