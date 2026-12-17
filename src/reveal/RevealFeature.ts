@@ -42,16 +42,19 @@ export class RevealFeature {
         this.active = true;
         const { plugin } = this;
 
-        // Capture phase, so the modifier click wins over Obsidian opening the
-        // link or the editor adding another cursor. mousedown is where the
-        // editor places cursors; click is where links open. The main window,
-        // and every pop-out window as it opens.
-        const listenIn = (doc: Document) => {
-            plugin.registerDomEvent(doc, "mousedown", (evt) => this.onModifierClick(evt, false), true);
-            plugin.registerDomEvent(doc, "click", (evt) => this.onModifierClick(evt, true), true);
+        // On the window, in the capture phase: the very first place a click
+        // arrives, before any listener Obsidian or the editor put on the
+        // document, so the modifier click wins over opening the link (in a new
+        // tab) or adding another cursor. mousedown is where the editor places
+        // cursors; click is where links open. The main window, and every
+        // pop-out window as it opens.
+        const listenIn = (win: Window) => {
+            plugin.registerDomEvent(win, "mousedown", (evt) => this.onModifierClick(evt, false), true);
+            plugin.registerDomEvent(win, "mouseup", (evt) => this.onModifierClick(evt, false), true);
+            plugin.registerDomEvent(win, "click", (evt) => this.onModifierClick(evt, true), true);
         };
-        listenIn(activeDocument);
-        plugin.registerEvent(plugin.app.workspace.on("window-open", (win) => listenIn(win.doc)));
+        listenIn(activeWindow);
+        plugin.registerEvent(plugin.app.workspace.on("window-open", (_win, window) => listenIn(window)));
 
         plugin.registerEditorExtension(this.livePreviewIcons());
 
@@ -72,6 +75,25 @@ export class RevealFeature {
             })
         );
         plugin.register(() => this.removeAllIcons());
+    }
+
+    /** A one-line report on the active note, for the "check this note" command. */
+    describeActiveNote(): string {
+        if (!this.active) return "Show in system explorer isn't running on this device (desktop only).";
+        const settings = this.settings();
+        const view = this.app.workspace.getActiveViewOfType(MarkdownView);
+        const path = view?.file?.path;
+        if (!view || !path) return "Open a note first.";
+        const tagged = this.isTagged(path);
+        const links = view.contentEl.querySelectorAll("a.internal-link, .cm-hmd-internal-link, .internal-embed[src]").length;
+        const icons = view.contentEl.querySelectorAll(`.${ICON_CLASS}, .${CORNER_CLASS}`).length;
+        const key = { alt: "Alt", modAlt: Platform.isMacOS ? "Cmd+Option" : "Ctrl+Alt", shiftAlt: "Shift+Alt" }[settings.modifier];
+        return [
+            `Show in system explorer is running.`,
+            `Modifier-click: ${settings.modifierClick ? `on (${key})` : "off"}. Inline icons: ${settings.inlineIcons ? "on" : "off"}.`,
+            `This note ${tagged ? "has" : "doesn't have"} the tag #${settings.tag}.`,
+            `Links on screen: ${links}. Icons shown: ${icons}.`,
+        ].join("\n");
     }
 
     /** Redraws icons everywhere, e.g. after a settings change. */

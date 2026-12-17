@@ -46,6 +46,7 @@ Drawing the crop box needs a mouse or trackpad; on a phone, rotate and flip work
 - **Alt-click** any link or embed (Reading view, Live Preview or Source mode) to open the system file explorer with that file selected. This includes links drawn by other plugins, such as a Meta Bind `VIEW[{Image}][link]` field, and links in the Properties panel. A link to a missing file shows "File not found".
 - In notes tagged `#digi_crafts` (or a nested tag like `#digi_crafts/yarn`), a small folder icon after each link, and a button in the corner of each embed, does the same. There's no icon on missing files, and none on the line you're editing in Live Preview.
 - Settings, under **Show in system explorer**: Alt-click on/off, the key (Alt, Ctrl+Alt / Cmd+Option, Shift+Alt), icons on/off, the tag, and icons on all links or only attachments.
+- If icons or Alt-click don't seem to work, run **Show in system explorer: check this note**: it says whether the feature is running, whether the note has the tag, and how many links and icons it sees. Icons never show on the line you're editing in Live Preview.
 - This uses Obsidian's own "Show in system explorer", which isn't an official plugin API; if a future Obsidian version changes it, you'll see "Couldn't open the system explorer".
 
 ## Large images

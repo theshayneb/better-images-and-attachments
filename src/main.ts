@@ -108,6 +108,15 @@ export default class BetterImagesPlugin extends Plugin {
         this.largeImageSettings = { ...DEFAULT_LARGE_IMAGE_SETTINGS, ...(saved?.[LARGE_IMAGES_DATA_KEY] as Partial<LargeImageSettings> | undefined) };
         this.revealSettings = { ...DEFAULT_REVEAL_SETTINGS, ...(saved?.[REVEAL_DATA_KEY] as Partial<RevealSettings> | undefined) };
 
+        // Needs only its settings, so it starts first: nothing that follows can keep it from working.
+        this.reveal = new RevealFeature(this, () => this.revealSettings);
+        this.startSafely("Show in system explorer", () => this.reveal.register());
+        this.addCommand({
+            id: "reveal-check-note",
+            name: "Show in system explorer: check this note",
+            callback: () => new Notice(this.reveal.describeActiveNote(), 15000),
+        });
+
         const host: StewardHost = {
             app: this.app,
             manifest: this.manifest,
@@ -137,12 +146,20 @@ export default class BetterImagesPlugin extends Plugin {
             if (this.settingTab.containerEl.isShown()) this.settingTab.display();
         };
 
-        this.registerImageEditing();
-        this.registerCoverDownloads();
-        this.registerLargeImages();
-        this.reveal = new RevealFeature(this, () => this.revealSettings);
-        this.reveal.register();
-        this.registerResumeDetection();
+        this.startSafely("Crop, rotate or flip", () => this.registerImageEditing());
+        this.startSafely("Cover images", () => this.registerCoverDownloads());
+        this.startSafely("Large images", () => this.registerLargeImages());
+        this.startSafely("Background tasks", () => this.registerResumeDetection());
+    }
+
+    /** Starts one feature; if it fails, says so and lets the others start anyway. */
+    private startSafely(feature: string, start: () => void) {
+        try {
+            start();
+        } catch (err) {
+            console.error(`[better-images] couldn't start ${feature}`, err);
+            new Notice(`Better Images & Attachments: couldn't start "${feature}". See the developer console for details.`, 10000);
+        }
     }
 
     /** Coming back to the foreground or online: let Sync catch up again before automatic work. */

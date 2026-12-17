@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.0.10] - 2026-12-17
+
+- Fixed: Alt-click on a link could open it in a new tab instead of showing it in the system explorer, because Obsidian got the click first. The plugin now catches the click before anything else in the window does (pop-out windows too).
+- "Show in system explorer" now starts before the plugin's other features, and if any feature fails to start you get a notice saying which; the others still start.
+- New command **Show in system explorer: check this note**: says whether the feature is running, whether the note has the tag, and how many links and icons it sees.
+
 ## [1.0.9] - 2026-12-16
 
 New: **Show in system explorer** for links (desktop only; nothing changes on phone or tablet).
