@@ -435,8 +435,9 @@ export class App {
   loadLocalStorage(key: string): unknown {
     return this.localStorage.has(key) ? this.localStorage.get(key) : null;
   }
+  /** Like Obsidian's at its strictest: a falsy value (null, but also false or "") clears the entry. */
   saveLocalStorage(key: string, data: unknown): void {
-    if (data === null) this.localStorage.delete(key);
+    if (!data) this.localStorage.delete(key);
     else this.localStorage.set(key, data);
   }
 }

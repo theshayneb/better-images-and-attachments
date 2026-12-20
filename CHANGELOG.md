@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.0.12] - 2026-12-20
+
+- Fixed: **Run background tasks on this device** couldn't be turned off on a computer (for example a laptop): the "off" setting could be lost and it came back on. It's now saved in a way that sticks. Turn it off on every computer except the always-on one.
+
 ## [1.0.11] - 2026-12-17
 
 - Fixed: folder icons didn't appear at all when a tab Obsidian hadn't loaded yet came before the note in the tab list (Obsidian keeps background tabs unloaded until you look at them). Those tabs are now skipped, and a problem in one tab no longer stops icons in the others.

@@ -52,10 +52,29 @@ describe("Run background tasks on this device", () => {
     const tasks = new BackgroundTasks(app as never, true);
     tasks.enabled = true;
     expect(new BackgroundTasks(app as never, true).enabled).toBe(true);
-    expect(app.localStorage.get("better-images:run-background-tasks")).toBe(true);
+    expect(app.localStorage.get("better-images:run-background-tasks")).toBe("on");
 
     const plugin = await loadPlugin(app);
     expect(JSON.stringify(await plugin.loadData())).not.toContain("background");
+  });
+
+  it("can be switched off on a desktop or laptop, and stays off", () => {
+    const app = new App();
+    const laptop = new BackgroundTasks(app as never, false);
+    expect(laptop.enabled).toBe(true);
+    laptop.enabled = false;
+    expect(laptop.enabled).toBe(false);
+    expect(new BackgroundTasks(app as never, false).enabled).toBe(false); // after a restart
+    laptop.enabled = true;
+    expect(new BackgroundTasks(app as never, false).enabled).toBe(true);
+  });
+
+  it("still reads the setting as saved by earlier versions", () => {
+    const app = new App();
+    app.localStorage.set("better-images:run-background-tasks", true);
+    expect(new BackgroundTasks(app as never, true).enabled).toBe(true);
+    app.localStorage.set("better-images:run-background-tasks", "false");
+    expect(new BackgroundTasks(app as never, false).enabled).toBe(false);
   });
 
   it("waits until the app has been running, or back in the foreground, for the settle time", async () => {

@@ -414,7 +414,7 @@ class BetterImagesSettingTab extends PluginSettingTab {
         new Setting(containerEl)
             .setName("Run background tasks on this device")
             .setDesc(
-                "Downloads cover images, renames covers when notes are renamed, and organizes attachments that arrive through sync. Keep this on for one always-on device only. Saved on this device, not synced. Default: on for desktop, off for phone and tablet."
+                "Downloads cover images, renames covers when notes are renamed, and organizes attachments that arrive through sync. Keep this on for one always-on device only (turn it off on other computers, such as a laptop). Saved on this device, not synced. Default: on for computers, off for phones and tablets."
             )
             .addToggle((toggle) =>
                 toggle.setValue(background.enabled).onChange((value) => {

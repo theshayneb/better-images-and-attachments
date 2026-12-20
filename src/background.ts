@@ -41,13 +41,18 @@ export class BackgroundTasks {
     /** Whether this device runs automatic work at all. */
     get enabled(): boolean {
         const stored: unknown = this.app.loadLocalStorage(LOCAL_STORAGE_KEY);
-        if (stored === true || stored === "true") return true;
-        if (stored === false || stored === "false") return false;
+        if (stored === "on" || stored === true || stored === "true") return true;
+        if (stored === "off" || stored === false || stored === "false") return false;
         return !this.isMobile;
     }
 
+    /**
+     * Saved as "on"/"off", never as a boolean: Obsidian may treat a falsy
+     * value as "clear this entry", which would turn "off" back into the
+     * device's default (on, for a laptop) the next time it's read.
+     */
     set enabled(value: boolean) {
-        this.app.saveLocalStorage(LOCAL_STORAGE_KEY, value);
+        this.app.saveLocalStorage(LOCAL_STORAGE_KEY, value ? "on" : "off");
     }
 
     /** Whether this device runs automatic work and Sync has had time to settle. */

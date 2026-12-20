@@ -1,6 +1,6 @@
 {
 	"name": "better-images",
-	"version": "1.0.11",
+	"version": "1.0.12",
 	"description": "Keeps attachments organized in templated folders and filenames without breaking links (Attachment Steward), downloads cover images linked in note properties, finds oversized images to shrink, and lets you crop, rotate and flip images from their right-click menu.",
 	"main": "main.js",
 	"scripts": {
