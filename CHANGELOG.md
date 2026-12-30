@@ -1,5 +1,10 @@
 # Changelog
 
+## [1.0.13] - 2026-12-29
+
+- The settings page has the same layout as the owner's other plugins. Every setting is still there, and nothing you've set changes. Every heading folds, and each device remembers which ones you've folded. "Expand all" and "Collapse all" are at the top.
+- Rarely needed settings are under **More** in their own part. The repair buttons, the Attachment Steward import and the debug log are under **Advanced**.
+
 ## [1.0.12] - 2026-12-20
 
 - Fixed: **Run background tasks on this device** couldn't be turned off on a computer (for example a laptop): the "off" setting could be lost and it came back on. It's now saved in a way that sticks. Turn it off on every computer except the always-on one.

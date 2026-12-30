@@ -7,6 +7,7 @@ import { LargeImagesModal } from "./resize/LargeImagesModal";
 import { DEFAULT_REVEAL_SETTINGS, RevealModifier, RevealSettings, IconScope } from "./reveal/core";
 import { RevealFeature } from "./reveal/RevealFeature";
 import { imageLinkedAt, isEditableImage } from "./crop/imageLinks";
+import { FoldingHeadings } from "./settings-headings";
 import type { StewardHost } from "./steward/host";
 import { findAttachmentStewardFolder, importAttachmentSteward } from "./steward/import";
 import { pluginDataDir } from "./steward/store/shards";
@@ -400,18 +401,29 @@ export default class BetterImagesPlugin extends Plugin {
     }
 }
 
-class BetterImagesSettingTab extends PluginSettingTab {
+export class BetterImagesSettingTab extends PluginSettingTab {
+    private readonly headings: FoldingHeadings;
+
     constructor(app: App, private readonly plugin: BetterImagesPlugin, private readonly host: StewardHost) {
         super(app, plugin);
+        this.headings = new FoldingHeadings(app, [
+            "attachments/overrides",
+            "attachments/exclusions",
+            "attachments/exclusions/folders",
+            "advanced/maintenance",
+            "advanced/troubleshooting",
+        ]);
     }
 
     display(): void {
-        const { containerEl } = this;
+        const { containerEl, headings } = this;
         containerEl.empty();
+        containerEl.addClass("attachment-organizer-settings");
         const { background } = this.plugin;
+        headings.begin(containerEl);
 
-        new Setting(containerEl).setName("This device").setHeading();
-        new Setting(containerEl)
+        const device = headings.add(containerEl, "device", "This device", { desc: "Not synced, so each device can be set differently." });
+        new Setting(device)
             .setName("Run background tasks on this device")
             .setDesc(
                 "Downloads cover images, renames covers when notes are renamed, and organizes attachments that arrive through sync. Keep this on for one always-on device only (turn it off on other computers, such as a laptop). Saved on this device, not synced. Default: on for computers, off for phones and tablets."
@@ -423,28 +435,8 @@ class BetterImagesSettingTab extends PluginSettingTab {
                 })
             );
 
-        new Setting(containerEl)
-            // eslint-disable-next-line obsidianmd/ui/sentence-case -- Attachment Steward is a plugin name
-            .setName("Import from Attachment Steward")
-            .setDesc(
-                // eslint-disable-next-line obsidianmd/ui/sentence-case -- Attachment Steward is a plugin name
-                "Copies the settings and attachment records of the Attachment Steward plugin installed in this vault, replacing the ones below. This happens automatically the first time this plugin runs."
-            )
-            .addButton((button) =>
-                button.setButtonText("Import").onClick(async () => {
-                    button.setDisabled(true);
-                    // Flush pending writes first so they can't land on top of the imported records.
-                    await this.plugin.steward.store.saveNow();
-                    if (await this.plugin.importFromAttachmentSteward(this.host, true)) {
-                        await this.plugin.steward.store.load();
-                        this.plugin.steward.applyLogging();
-                    }
-                    this.display();
-                })
-            );
-
-        new Setting(containerEl).setName("Cover images").setHeading();
-        new Setting(containerEl)
+        const covers = headings.add(containerEl, "covers", "Cover images");
+        new Setting(covers)
             .setName("Download cover images automatically")
             .setDesc(
                 // eslint-disable-next-line obsidianmd/ui/sentence-case -- Image, WideImage and Album are property names
@@ -457,11 +449,9 @@ class BetterImagesSettingTab extends PluginSettingTab {
                 })
             );
 
-        if (Platform.isDesktopApp) this.displayReveal(containerEl);
-
-        new Setting(containerEl).setName("Large images").setHeading();
-        const numberSetting = (name: string, desc: string, key: keyof LargeImageSettings, min: number) =>
-            new Setting(containerEl)
+        const large = headings.add(containerEl, "large", "Large images");
+        const numberSetting = (parent: HTMLElement, name: string, desc: string, key: keyof LargeImageSettings, min: number) =>
+            new Setting(parent)
                 .setName(name)
                 .setDesc(desc)
                 .addText((text) => {
@@ -475,27 +465,57 @@ class BetterImagesSettingTab extends PluginSettingTab {
                     });
                 });
         numberSetting(
+            large,
             "List images larger than (MB)",
             'The "Find large images" command and folder menu list PNG, JPG and WebP images bigger than this file size…',
             "minMegabytes",
             0
         );
-        numberSetting("…or wider or taller than (px)", "…or whose longer side has more pixels than this.", "minLongSide", 1);
+        const largeMore = headings.more(large, "large");
+        numberSetting(largeMore, "…or wider or taller than (px)", "…or whose longer side has more pixels than this.", "minLongSide", 1);
         numberSetting(
+            largeMore,
             "Suggested size (px)",
             "The longer side each listed image is suggested to shrink to. You can change it for each image before resizing.",
             "targetLongSide",
             1
         );
 
-        new Setting(containerEl).setName("Attachments").setHeading();
+        const attachments = headings.add(containerEl, "attachments", "Attachments");
         if (!background.enabled) {
-            containerEl.createEl("p", {
+            attachments.createEl("p", {
                 cls: "setting-item-description",
                 text: "Background tasks are off on this device: attachments here are left as they are, and the device running background tasks organizes them once they sync. The commands and the folder menu still work here.",
             });
         }
-        this.plugin.steward.renderSettings(containerEl.createDiv(), () => this.display());
+        const attachmentParts = attachments.createDiv();
+        if (Platform.isDesktopApp) this.displayReveal(headings.add(containerEl, "reveal", "Show in system explorer"));
+        const advanced = headings.add(containerEl, "advanced", "Advanced");
+        const maintenance = headings.add(advanced, "advanced/maintenance", "Maintenance", { nested: true });
+        this.plugin.steward.renderSettings({ attachments: attachmentParts, maintenance, advanced, headings }, () => this.display());
+        this.displayImport(maintenance);
+    }
+
+    private displayImport(containerEl: HTMLElement): void {
+        new Setting(containerEl)
+            // eslint-disable-next-line obsidianmd/ui/sentence-case -- Attachment Steward is a plugin name
+            .setName("Import from Attachment Steward")
+            .setDesc(
+                // eslint-disable-next-line obsidianmd/ui/sentence-case -- Attachment Steward is a plugin name
+                "Copies the settings and attachment records of the Attachment Steward plugin installed in this vault, replacing the ones here. This happens automatically the first time this plugin runs."
+            )
+            .addButton((button) =>
+                button.setButtonText("Import").onClick(async () => {
+                    button.setDisabled(true);
+                    // Flush pending writes first so they can't land on top of the imported records.
+                    await this.plugin.steward.store.saveNow();
+                    if (await this.plugin.importFromAttachmentSteward(this.host, true)) {
+                        await this.plugin.steward.store.load();
+                        this.plugin.steward.applyLogging();
+                    }
+                    this.display();
+                })
+            );
     }
 
     private displayReveal(containerEl: HTMLElement): void {
@@ -504,17 +524,18 @@ class BetterImagesSettingTab extends PluginSettingTab {
             await this.plugin.saveAll();
             this.plugin.reveal.refresh();
         };
-        new Setting(containerEl).setName("Show in system explorer").setHeading();
-        new Setting(containerEl)
+        const main = containerEl.createDiv();
+        const more = this.headings.more(containerEl, "reveal");
+        new Setting(main)
             .setName("Enable modifier-click")
-            .setDesc("Hold the key below and click any link or embed to show its file in the system file explorer.")
+            .setDesc("Hold the reveal key (see below) and click any link or embed to show its file in the system file explorer.")
             .addToggle((toggle) =>
                 toggle.setValue(settings.modifierClick).onChange(async (value) => {
                     settings.modifierClick = value;
                     await save();
                 })
             );
-        new Setting(containerEl)
+        new Setting(more)
             .setName("Reveal modifier key")
             .setDesc("Change it if the default clashes with something else.")
             .addDropdown((dropdown) =>
@@ -526,16 +547,16 @@ class BetterImagesSettingTab extends PluginSettingTab {
                         await save();
                     })
             );
-        new Setting(containerEl)
+        new Setting(main)
             .setName("Enable inline icons")
-            .setDesc("In notes with the tag below, show a folder icon after each link, and in the corner of each embed, that shows the file in the system explorer.")
+            .setDesc("In notes with the tag for inline icons (see below), show a folder icon after each link, and in the corner of each embed, that shows the file in the system explorer.")
             .addToggle((toggle) =>
                 toggle.setValue(settings.inlineIcons).onChange(async (value) => {
                     settings.inlineIcons = value;
                     await save();
                 })
             );
-        new Setting(containerEl)
+        new Setting(more)
             .setName("Tag for inline icons")
             // eslint-disable-next-line obsidianmd/ui/sentence-case -- a tag name, written as it is typed
             .setDesc("Without the #. Nested tags count too, e.g. digi_crafts/yarn.")
@@ -548,7 +569,7 @@ class BetterImagesSettingTab extends PluginSettingTab {
                         await save();
                     })
             );
-        new Setting(containerEl)
+        new Setting(more)
             .setName("Show icons on")
             .addDropdown((dropdown) =>
                 dropdown

@@ -8,7 +8,7 @@ import { repairStampedNamesCommand } from "./commands/repair";
 import { addExcludedFolder, isFolderListed, removeExcludedFolder, renameExcludedFolders } from "./core/exclusions";
 import { AutomationGate, Watcher } from "./engine/watcher";
 import { configureLogging, flushLog, log } from "./log";
-import { renderStewardSettings } from "./settings/tab";
+import { renderStewardSettings, type SettingsPlaces } from "./settings/tab";
 import { Store } from "./store/store";
 
 interface Commands {
@@ -210,8 +210,8 @@ export class StewardModule {
     });
   }
 
-  renderSettings(containerEl: HTMLElement, redraw: () => void): void {
-    renderStewardSettings(containerEl, this, redraw);
+  renderSettings(at: SettingsPlaces, redraw: () => void): void {
+    renderStewardSettings(at, this, redraw);
   }
 
   unload(): void {

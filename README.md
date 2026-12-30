@@ -20,7 +20,7 @@ Plugin ID: `better-images`.
 
 The first time it runs, the plugin copies the settings and attachment records of the Attachment Steward plugin installed in the same vault, and shows a notice when it has. Then **turn off Attachment Steward**, or both will organize your attachments.
 
-You can repeat the import any time with **Import** at the top of this plugin's settings; it replaces the attachment settings and records with Attachment Steward's.
+You can repeat the import any time with **Import** in this plugin's settings, under **Advanced → Maintenance**; it replaces the attachment settings and records with Attachment Steward's.
 
 ## Several devices with Obsidian Sync
 

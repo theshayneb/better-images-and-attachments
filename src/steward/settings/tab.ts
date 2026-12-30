@@ -1,4 +1,5 @@
 import { App, Notice, Setting, TFolder } from "obsidian";
+import type { FoldingHeadings } from "../../settings-headings";
 import type { StewardModule } from "../module";
 import { readLogFile } from "../log";
 import { formatDate } from "../core/template";
@@ -28,23 +29,30 @@ const CORE_EXTENSION_DESCRIPTIONS: Record<CoreExtension, string> = {
   base: 'Base files. A note embedding a base, e.g. "![[My data.base#View]]", would otherwise get its base moved and renamed like a regular attachment.',
 };
 
-/** Draws the attachment organizer's settings into `containerEl`, the "Attachments" section of the combined settings tab. */
-export function renderStewardSettings(containerEl: HTMLElement, plugin: StewardModule, redraw: () => void): void {
-  new StewardSettingsSection(plugin.app, plugin, containerEl, redraw).display();
+/** Where the attachment organizer's settings go in the combined settings tab. */
+export interface SettingsPlaces {
+  attachments: HTMLElement;
+  maintenance: HTMLElement;
+  /** Troubleshooting gets its own heading in here. */
+  advanced: HTMLElement;
+  headings: FoldingHeadings;
+}
+
+/** Draws the attachment organizer's settings into the combined settings tab. */
+export function renderStewardSettings(at: SettingsPlaces, plugin: StewardModule, redraw: () => void): void {
+  new StewardSettingsSection(plugin.app, plugin, at, redraw).display();
 }
 
 class StewardSettingsSection {
   constructor(
     private readonly app: App,
     private readonly plugin: StewardModule,
-    private readonly containerEl: HTMLElement,
+    private readonly at: SettingsPlaces,
     private readonly redraw: () => void
   ) {}
 
   display(): void {
-    const { containerEl } = this;
-    containerEl.empty();
-    containerEl.addClass("attachment-organizer-settings");
+    const { attachments, maintenance, advanced, headings } = this.at;
 
     const settings = this.plugin.store.settings;
     const save = (): void => {
@@ -52,57 +60,9 @@ class StewardSettingsSection {
       this.plugin.applyLogging();
     };
 
-    new Setting(containerEl).setName("Exclusions").setHeading();
+    const location = headings.add(attachments, "attachments/location", "Location", { nested: true, desc: "These settings are independent from Obsidian's own \"Default location for new attachments\" under Settings → Files and links. That core setting only decides where a file lands the instant you attach it — this plugin then reorganizes it from there, right away, using the rules below." });
 
-    for (const extension of CORE_EXTENSIONS) {
-      new Setting(containerEl)
-        .setName(`Exclude .${extension} files`)
-        .setDesc(CORE_EXTENSION_DESCRIPTIONS[extension])
-        .addToggle((t) =>
-          t.setValue(settings.excludedCoreExtensions[extension]).onChange((v) => {
-            settings.excludedCoreExtensions[extension] = v;
-            save();
-          })
-        );
-    }
-
-    new Setting(containerEl)
-      .setName("Exclude extension pattern")
-      .setDesc("Regular expression. File extensions that match are left completely alone by this plugin (Obsidian's own default attachment handling still applies to them).")
-      .addText((text) =>
-        text
-          .setPlaceholder("pdf|docx?|xlsx?|pptx?|zip")
-          .setValue(settings.excludeExtensionPattern)
-          .onChange((v) => {
-            settings.excludeExtensionPattern = v;
-            save();
-          })
-      );
-
-    new Setting(containerEl)
-      .setName("Excluded folders")
-      .setHeading()
-      .setDesc(
-        'Attachments already inside these folders are never touched. Start typing to pick from your existing folders, or type a path that doesn\'t exist yet (e.g. for a folder you plan to create). Same effect as right-clicking a folder → Organize attachments → "Exclude this folder".'
-      );
-    this.renderExcludedFolders(containerEl, settings.excludedFolders, save);
-
-    new Setting(containerEl).addButton((btn) =>
-      btn.setButtonText("Add excluded folder").onClick(() => {
-        settings.excludedFolders.push({ path: "", includeSubpaths: true });
-        save();
-        this.redraw();
-      })
-    );
-
-    new Setting(containerEl)
-      .setName("Location")
-      .setHeading()
-      .setDesc(
-        "These settings are independent from Obsidian's own \"Default location for new attachments\" under Settings → Files and links. That core setting only decides where a file lands the instant you attach it — this plugin then reorganizes it from there, right away, using the rules below."
-      );
-
-    new Setting(containerEl)
+    new Setting(location)
       .setName("Attachment root location")
       .setDesc("The base folder this plugin files attachments into.")
       .addDropdown((dd) => {
@@ -117,7 +77,7 @@ class StewardSettingsSection {
       });
 
     if (settings.rootMode === "inFolderBelowRoot" || settings.rootMode === "nextToNote") {
-      new Setting(containerEl)
+      new Setting(location)
         .setName("Root folder name")
         .setDesc('Folder name appended after the location above, e.g. "_sources". Only used by the "Fixed folder" and "Next to note" locations.')
         .addText((text) =>
@@ -128,7 +88,7 @@ class StewardSettingsSection {
         );
     }
 
-    new Setting(containerEl)
+    new Setting(location)
       .setName("Attachment folder template")
       .setDesc(
         "Subfolder path built inside the root above. Variables: ${notepath} (note's folder + title, no extension), ${notename} (title only), ${parent} (note's parent folder name)."
@@ -140,7 +100,8 @@ class StewardSettingsSection {
         })
       );
 
-    new Setting(containerEl)
+    const locationMore = headings.more(location, "attachments/location");
+    new Setting(locationMore)
       .setName("Attachment filename template")
       .setDesc(
         "New filename, without extension — the original extension is always kept as-is. Variables: ${date}, ${notename}, ${md5}, ${originalname} (the file's true original name, frozen the first time it was seen)."
@@ -152,7 +113,7 @@ class StewardSettingsSection {
         })
       );
 
-    const dateFormatSetting = new Setting(containerEl).setName("Date format").setDesc("Moment.js format used to render ${date} above.");
+    const dateFormatSetting = new Setting(locationMore).setName("Date format").setDesc("Moment.js format used to render ${date} in the filename template.");
     const dateExampleEl = dateFormatSetting.descEl.createDiv();
     const updateExample = (): void => {
       try {
@@ -170,9 +131,9 @@ class StewardSettingsSection {
     );
     updateExample();
 
-    new Setting(containerEl).setName("Behaviour").setHeading();
+    const behaviour = headings.add(attachments, "attachments/behaviour", "Behaviour", { nested: true });
 
-    new Setting(containerEl)
+    new Setting(behaviour)
       .setName("Automatically rename attachment")
       .setDesc("When you rename or move a note, move its attachments along with it and update every link that points to them, everywhere in the vault.")
       .addToggle((t) =>
@@ -182,7 +143,18 @@ class StewardSettingsSection {
         })
       );
 
-    new Setting(containerEl)
+    new Setting(behaviour)
+      .setName("Disable notifications")
+      .setDesc('Hide the small popup shown after attachments are organized (e.g. "Organized 3 attachments"). Errors are still printed to the developer console either way.')
+      .addToggle((t) =>
+        t.setValue(settings.disableNotifications).onChange((v) => {
+          settings.disableNotifications = v;
+          save();
+        })
+      );
+
+    const behaviourMore = headings.more(behaviour, "attachments/behaviour");
+    new Setting(behaviourMore)
       .setName("Clean up empty folders")
       .setDesc("After moving an attachment out, delete its old folder if this plugin just emptied it. Never touches a folder that still holds a note or other files.")
       .addToggle((t) =>
@@ -192,7 +164,7 @@ class StewardSettingsSection {
         })
       );
 
-    new Setting(containerEl)
+    new Setting(behaviourMore)
       .setName("Scan frontmatter properties for attachment links")
       .setDesc(
         'Also treat file links written as [[wikilink]] inside frontmatter properties as attachments belonging to the note (not just links in the note body). A plain-string path property (without [[double brackets]]) still can\'t be detected either way.'
@@ -204,17 +176,92 @@ class StewardSettingsSection {
         })
       );
 
-    new Setting(containerEl)
-      .setName("Disable notifications")
-      .setDesc('Hide the small popup shown after attachments are organized (e.g. "Organized 3 attachments"). Errors are still printed to the developer console either way.')
-      .addToggle((t) =>
-        t.setValue(settings.disableNotifications).onChange((v) => {
-          settings.disableNotifications = v;
-          save();
-        })
+    const overrides = headings.add(attachments, "attachments/overrides", "Extension overrides", { nested: true, desc: "Use a different folder/filename template for specific file extensions - e.g. keep PDFs in their own folder, separate from images. The extension field is a regular expression (case-insensitive), so e.g. \"jpe?g|png|gif|webp\" matches several extensions in one row." });
+    this.renderExtensionOverrides(overrides, settings.extensionOverrides, save);
+
+    new Setting(overrides).addButton((btn) =>
+      btn.setButtonText("Add extension override").onClick(() => {
+        settings.extensionOverrides.push({
+          extension: "",
+          pathTemplate: settings.pathTemplate,
+          formatTemplate: settings.formatTemplate,
+        });
+        save();
+        this.redraw();
+      })
+    );
+
+    const exclusions = headings.add(attachments, "attachments/exclusions", "Exclusions", { nested: true });
+
+    for (const extension of CORE_EXTENSIONS) {
+      new Setting(exclusions)
+        .setName(`Exclude .${extension} files`)
+        .setDesc(CORE_EXTENSION_DESCRIPTIONS[extension])
+        .addToggle((t) =>
+          t.setValue(settings.excludedCoreExtensions[extension]).onChange((v) => {
+            settings.excludedCoreExtensions[extension] = v;
+            save();
+          })
+        );
+    }
+
+    new Setting(exclusions)
+      .setName("Exclude extension pattern")
+      .setDesc("Regular expression. File extensions that match are left completely alone by this plugin (Obsidian's own default attachment handling still applies to them).")
+      .addText((text) =>
+        text
+          .setPlaceholder("pdf|docx?|xlsx?|pptx?|zip")
+          .setValue(settings.excludeExtensionPattern)
+          .onChange((v) => {
+            settings.excludeExtensionPattern = v;
+            save();
+          })
       );
 
-    new Setting(containerEl)
+    const folders = headings.add(exclusions, "attachments/exclusions/folders", "Excluded folders", { nested: true, desc: 'Attachments already inside these folders are never touched. Start typing to pick from your existing folders, or type a path that doesn\'t exist yet (e.g. for a folder you plan to create). Same effect as right-clicking a folder → Organize attachments → "Exclude this folder".' });
+    this.renderExcludedFolders(folders, settings.excludedFolders, save);
+
+    new Setting(folders).addButton((btn) =>
+      btn.setButtonText("Add excluded folder").onClick(() => {
+        settings.excludedFolders.push({ path: "", includeSubpaths: true });
+        save();
+        this.redraw();
+      })
+    );
+
+    new Setting(maintenance).setName("Managed attachments").setDesc(`${this.plugin.store.count()} tracked`);
+
+    new Setting(maintenance)
+      .setName("Reapply rules to all managed attachments")
+      .setDesc(
+        "Recomputes the destination of every attachment already tracked by this plugin, from its frozen original name. Doesn't discover new attachments or assign owners - use Adopt below for that."
+      )
+      .addButton((btn) => btn.setButtonText("Run").onClick(() => this.plugin.reapplyAll()));
+
+    new Setting(maintenance)
+      .setName("Reapply rules to active note's attachments")
+      .setDesc("Same as above, limited to attachments already owned by the currently open note.")
+      .addButton((btn) => btn.setButtonText("Run").onClick(() => this.plugin.reapplyActiveNote()));
+
+    new Setting(maintenance)
+      .setName("Adopt unmanaged attachments in active note")
+      .setDesc(
+        "Scans links and embeds in the active note (plus frontmatter [[wikilinks]] if that's on under Attachments), finds attachments not yet tracked or not yet owned by any note, assigns them to this note, then reapplies rules to them."
+      )
+      .addButton((btn) => btn.setButtonText("Run").onClick(() => this.plugin.adoptActiveNote()));
+
+    new Setting(maintenance)
+      .setName("Adopt unmanaged attachments in whole vault")
+      .setDesc("Same as above, across every note in the vault.")
+      .addButton((btn) => btn.setButtonText("Run").onClick(() => this.plugin.adoptVault()));
+
+    new Setting(maintenance)
+      .setName("Prune orphaned records")
+      .setDesc("Removes tracked records whose file no longer exists on disk (e.g. deleted while Obsidian wasn't running). Doesn't touch records for files that still exist.")
+      .addButton((btn) => btn.setButtonText("Run").onClick(() => this.plugin.prune()));
+
+    const troubleshooting = headings.add(advanced, "advanced/troubleshooting", "Troubleshooting", { nested: true });
+    new Setting(troubleshooting)
       .setName("Debug logging")
       .setDesc(
         "Print detailed step-by-step logs to the developer console, prefixed [better-images]. Open the console with Cmd+Option+I (Mac) or Ctrl+Shift+I (Windows/Linux). Leave off for everyday use - it's noisy."
@@ -229,7 +276,7 @@ class StewardSettingsSection {
       );
 
     if (settings.debugLogging) {
-      new Setting(containerEl)
+      new Setting(troubleshooting)
         .setName("Also write debug log to a file")
         .setDesc(
           "Keeps the same log lines in a file inside this plugin's own data folder, so they survive a restart or crash - not just the developer console. Trimmed once it passes ~1 MB. Download it below."
@@ -243,7 +290,7 @@ class StewardSettingsSection {
         );
 
       if (settings.debugLogToFile) {
-        new Setting(containerEl)
+        new Setting(troubleshooting)
           .setName("Download debug log")
           .setDesc("Saves everything recorded so far as a plain text file, wherever your browser/OS puts downloads.")
           .addButton((btn) =>
@@ -259,59 +306,6 @@ class StewardSettingsSection {
           );
       }
     }
-
-    new Setting(containerEl)
-      .setName("Extension overrides")
-      .setHeading()
-      .setDesc(
-        "Use a different folder/filename template for specific file extensions - e.g. keep PDFs in their own folder, separate from images. The extension field is a regular expression (case-insensitive), so e.g. \"jpe?g|png|gif|webp\" matches several extensions in one row."
-      );
-    this.renderExtensionOverrides(containerEl, settings.extensionOverrides, save);
-
-    new Setting(containerEl).addButton((btn) =>
-      btn.setButtonText("Add extension override").onClick(() => {
-        settings.extensionOverrides.push({
-          extension: "",
-          pathTemplate: settings.pathTemplate,
-          formatTemplate: settings.formatTemplate,
-        });
-        save();
-        this.redraw();
-      })
-    );
-
-    new Setting(containerEl).setName("Maintenance").setHeading();
-
-    new Setting(containerEl).setName("Managed attachments").setDesc(`${this.plugin.store.count()} tracked`);
-
-    new Setting(containerEl)
-      .setName("Reapply rules to all managed attachments")
-      .setDesc(
-        "Recomputes the destination of every attachment already tracked by this plugin, from its frozen original name. Doesn't discover new attachments or assign owners - use Adopt below for that."
-      )
-      .addButton((btn) => btn.setButtonText("Run").onClick(() => this.plugin.reapplyAll()));
-
-    new Setting(containerEl)
-      .setName("Reapply rules to active note's attachments")
-      .setDesc("Same as above, limited to attachments already owned by the currently open note.")
-      .addButton((btn) => btn.setButtonText("Run").onClick(() => this.plugin.reapplyActiveNote()));
-
-    new Setting(containerEl)
-      .setName("Adopt unmanaged attachments in active note")
-      .setDesc(
-        "Scans links and embeds in the active note (plus frontmatter [[wikilinks]] if enabled above), finds attachments not yet tracked or not yet owned by any note, assigns them to this note, then reapplies rules to them."
-      )
-      .addButton((btn) => btn.setButtonText("Run").onClick(() => this.plugin.adoptActiveNote()));
-
-    new Setting(containerEl)
-      .setName("Adopt unmanaged attachments in whole vault")
-      .setDesc("Same as above, across every note in the vault.")
-      .addButton((btn) => btn.setButtonText("Run").onClick(() => this.plugin.adoptVault()));
-
-    new Setting(containerEl)
-      .setName("Prune orphaned records")
-      .setDesc("Removes tracked records whose file no longer exists on disk (e.g. deleted while Obsidian wasn't running). Doesn't touch records for files that still exist.")
-      .addButton((btn) => btn.setButtonText("Run").onClick(() => this.plugin.prune()));
   }
 
   private renderExcludedFolders(containerEl: HTMLElement, excludedFolders: ExcludedFolder[], save: () => void): void {
