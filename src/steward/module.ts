@@ -1,4 +1,4 @@
-import { Platform, Plugin, TFolder } from "obsidian";
+import { Notice, Platform, Plugin, TFile, TFolder } from "obsidian";
 import type { StewardHost } from "./host";
 import { adoptActiveNoteCommand, adoptFolderCommand, adoptVaultCommand } from "./commands/adopt";
 import { findOrphansCommand } from "./commands/findOrphans";
@@ -7,6 +7,9 @@ import { reapplyActiveNoteCommand, reapplyAllCommand, reapplyFolderCommand } fro
 import { repairStampedNamesCommand } from "./commands/repair";
 import { addExcludedFolder, isFolderListed, removeExcludedFolder, renameExcludedFolders } from "./core/exclusions";
 import { AutomationGate, Watcher } from "./engine/watcher";
+import { isExcludedByPath, isExcludedCoreExtension, matchesExtensionPattern } from "./core/filters";
+import { referencedAttachments } from "./core/links";
+import { resolveDestination } from "./core/resolve";
 import { configureLogging, flushLog, log } from "./log";
 import { renderStewardSettings, type SettingsPlaces } from "./settings/tab";
 import { Store } from "./store/store";
@@ -111,6 +114,13 @@ export class StewardModule {
       callback: this.commands.prune,
     });
     this.plugin.addCommand({
+      id: "attachments-check-note",
+      name: "Check this note's attachments",
+      callback: () => {
+        void this.recordsLoaded.then(async () => new Notice(await this.describeActiveNote(), 20000));
+      },
+    });
+    this.plugin.addCommand({
       id: "attachments-repair-stamped-names",
       name: "Repair attachment names stamped by a past sync bug",
       callback: this.commands.repairStampedNames,
@@ -198,6 +208,49 @@ export class StewardModule {
         }
       })
     );
+  }
+
+  /**
+   * For the "check this note" command: what happens to each attachment the
+   * active note links to, and why one isn't renamed.
+   */
+  async describeActiveNote(): Promise<string> {
+    const note = this.app.workspace.getActiveFile();
+    if (!note || note.extension !== "md") return "Open a note first.";
+    const cache = this.app.metadataCache.getFileCache(note);
+    const settings = this.store.settings;
+    const lines = [
+      `Background tasks on this device: ${this.gate?.enabled === false ? "off (this device leaves new attachments to your always-on device)" : "on"}.`,
+    ];
+    const paths = cache ? [...referencedAttachments(this.app, note, cache, settings)] : [];
+    if (paths.length === 0) return [...lines, "This note links to no attachments."].join("\n");
+
+    for (const path of paths.slice(0, 8)) {
+      const file = this.app.vault.getAbstractFileByPath(path);
+      if (!(file instanceof TFile)) continue;
+      const parent = file.parent?.path ?? "";
+      const why = this.store.isProtected(path)
+        ? "left alone: it's a cover image (linked from Image or WideImage)"
+        : isExcludedCoreExtension(file.extension, settings) || matchesExtensionPattern(file.extension, settings.excludeExtensionPattern)
+          ? `left alone: .${file.extension} files are excluded in the settings`
+          : isExcludedByPath(parent, settings.excludedFolders)
+            ? `left alone: "${parent}" is an excluded folder`
+            : null;
+      if (why) {
+        lines.push(`• ${file.name}: ${why}.`);
+        continue;
+      }
+      const record = this.store.get(path);
+      const draft = record ?? { v: 1 as const, originalName: file.basename, extension: file.extension, importedAt: Date.now(), notePath: note.path, md5: null, md5For: null, dedupe: 0, applied: null, managed: true, source: "adopted" as const };
+      const owner = record?.notePath ? this.app.vault.getAbstractFileByPath(record.notePath) : note;
+      const result = await resolveDestination(this.app, file, draft, owner instanceof TFile ? owner : note, settings);
+      if (result.action === "skip") lines.push(`• ${file.name}: already named and placed correctly.`);
+      else if (!record) lines.push(`• ${file.name}: not tracked yet, so it wasn't renamed. Would become ${result.destPath}. Run "Adopt unmanaged attachments in active note".`);
+      else if (!record.notePath) lines.push(`• ${file.name}: tracked, but no note claimed it in time. Would become ${result.destPath}. Run "Adopt unmanaged attachments in active note".`);
+      else lines.push(`• ${file.name}: not renamed yet. Would become ${result.destPath}. Run "Reapply rules to active note's attachments".`);
+    }
+    if (paths.length > 8) lines.push(`…and ${paths.length - 8} more.`);
+    return lines.join("\n");
   }
 
   /** Re-reads the logging switches from settings; call after they change. */

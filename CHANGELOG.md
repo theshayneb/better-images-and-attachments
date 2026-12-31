@@ -1,5 +1,10 @@
 # Changelog
 
+## [1.0.14] - 2026-12-31
+
+- Fixed: an image dropped into a note on another device (laptop, phone or tablet) could keep its "Pasted image …" name. When Sync delivered the note before the image, the note's link only connected to the image later, without the note changing, and the organizer missed it. It now notices when a note's links connect to a newly arrived file.
+- New command **Check this note's attachments**: for each image the open note links to, says whether it's already named correctly, what it would be renamed to and why it wasn't (for example not tracked yet, or a cover image, which is never renamed), and which command fixes it.
+
 ## [1.0.13] - 2026-12-29
 
 - The settings page has the same layout as the owner's other plugins. Every setting is still there, and nothing you've set changes. Every heading folds, and each device remembers which ones you've folded. "Expand all" and "Collapse all" are at the top.

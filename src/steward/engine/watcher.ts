@@ -67,6 +67,7 @@ export class Watcher {
     };
     registerEvent(this.app.vault.on("create", hold(this.onCreate)));
     registerEvent(this.app.metadataCache.on("changed", hold(this.onMetadataChanged)));
+    registerEvent(this.app.metadataCache.on("resolve", hold(this.onLinksResolved)));
     registerEvent(this.app.vault.on("rename", hold(this.onRename)));
     registerEvent(this.app.vault.on("delete", hold(this.onDelete)));
     void ready?.finally(() => {
@@ -182,6 +183,17 @@ export class Watcher {
         this.claim(attachPath, note.path);
       }
     }
+  };
+
+  /**
+   * A note's links were re-resolved without the note changing: typically a
+   * file it links to has just appeared (Sync delivered the note before its
+   * image). Claim what it now links to, as when the note itself changes.
+   */
+  private onLinksResolved = (note: TFile): void => {
+    if (!(note instanceof TFile) || note.extension !== "md") return;
+    const cache = this.app.metadataCache.getFileCache(note);
+    if (cache) this.onMetadataChanged(note, "", cache);
   };
 
   // A file this Watcher already tracks (so `onCreate` isn't going to see it

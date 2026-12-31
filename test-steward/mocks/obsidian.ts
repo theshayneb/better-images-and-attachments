@@ -361,13 +361,23 @@ export class FakeMetadataCache {
     return (all as TFile[]).find((f) => f.name === linkpath || f.path.endsWith(`/${linkpath}`)) ?? null;
   }
 
-  on(_name: "changed", cb: MetadataEventCb): EventRef {
-    this.listeners.add(cb);
-    return { unsubscribe: () => this.listeners.delete(cb) };
+  private readonly otherListeners = new Map<string, Set<MetadataEventCb>>();
+
+  on(name: string, cb: MetadataEventCb): EventRef {
+    const set = name === "changed" ? this.listeners : this.otherListeners.get(name) ?? new Set<MetadataEventCb>();
+    if (name !== "changed") this.otherListeners.set(name, set);
+    set.add(cb);
+    return { unsubscribe: () => set.delete(cb) };
   }
 
+  /** Fires "changed" (a note's text was re-read). */
   trigger(...args: unknown[]): void {
     for (const cb of this.listeners) cb(...args);
+  }
+
+  /** Fires any other metadata event, e.g. "resolve" (a note's links were re-resolved). */
+  triggerEvent(name: string, ...args: unknown[]): void {
+    for (const cb of this.otherListeners.get(name) ?? []) cb(...args);
   }
 }
 

@@ -215,6 +215,51 @@ describe("the desktop (background tasks on)", () => {
     expect(app.vault.getAbstractFileByPath("Books/Dune.png")).toBeInstanceOf(TFile);
   });
 
+  it("organizes an image that arrives after the note linking it (only the note's links are re-resolved)", async () => {
+    const app = new App();
+    await loadPlugin(app);
+    await vi.advanceTimersByTimeAsync(SETTLE_MS);
+    // The note came through Sync first: its link to the image doesn't resolve yet.
+    const note = app.vault.seedFile("Looks/Winter look.md");
+    app.metadataCache.setFileCache(note, { embeds: [{ link: "Pasted image 20261230.png" }] });
+
+    // The image arrives; Obsidian hasn't connected the link yet, and the note itself doesn't change.
+    app.vault.simulateCreate("Looks/Pasted image 20261230.png");
+    await vi.advanceTimersByTimeAsync(5000); // longer than the wait for an owner
+    expect(app.vault.getAbstractFileByPath("Looks/Pasted image 20261230.png")).toBeInstanceOf(TFile);
+
+    // Obsidian re-resolves the note's links.
+    app.metadataCache.resolvedLinks = { [note.path]: { "Looks/Pasted image 20261230.png": 1 } };
+    app.metadataCache.triggerEvent("resolve", note);
+    await vi.advanceTimersByTimeAsync(1000);
+
+    expect(app.vault.getAbstractFileByPath("Looks/Pasted image 20261230.png")).toBeNull();
+    expect(app.vault.getAbstractFileByPath("Looks/Winter look.png")).toBeInstanceOf(TFile);
+  });
+
+  it("explains, for each image in a note, whether and why it was renamed", async () => {
+    const app = new App();
+    const plugin = await loadPlugin(app);
+    const note = app.vault.seedFile("Looks/Winter look.md");
+    app.vault.seedFile("Looks/Winter look.png");
+    app.vault.seedFile("Looks/Pasted image 1.png");
+    app.vault.seedFile("Looks/cover.jpg");
+    plugin.steward.store.set("Looks/Winter look.png", record(note.path));
+    app.metadataCache.setFileCache(note, {
+      frontmatter: { Image: "[[cover.jpg]]" },
+      frontmatterLinks: [{ key: "Image", link: "cover.jpg" }],
+      embeds: [{ link: "Winter look.png" }, { link: "Pasted image 1.png" }, { link: "cover.jpg" }],
+    });
+    app.workspace.setActiveFile(note);
+
+    const report = await plugin.steward.describeActiveNote();
+
+    expect(report).toContain("Background tasks on this device: on");
+    expect(report).toContain("Winter look.png: already named and placed correctly");
+    expect(report).toContain('Pasted image 1.png: not tracked yet, so it wasn\'t renamed. Would become Looks/Winter look-1.png. Run "Adopt unmanaged attachments in active note"');
+    expect(report).toContain("cover.jpg: left alone: it's a cover image");
+  });
+
   it("downloads a cover only after Sync has had time to settle", async () => {
     const app = new App();
     const calls: string[] = [];
